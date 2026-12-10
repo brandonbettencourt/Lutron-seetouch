@@ -20,7 +20,7 @@ An interactive, photorealistic Three.js configurator for **Lutron seeTouch®** w
 - **Studio Lighting, Custom Wallpaper & Export**
   - Continuous Ambient Room Light (`Daylight` → `Evening` → `Dark Room`) & Backlight Intensity sliders.
   - **Custom Repeating Wallpaper Uploader**: Drag-and-drop or browse any wallpaper image swatch with true-to-scale **Print Repeat Width** (`2" – 36"` relative to the actual wallplate size) and **Standard Tile / Mirror Seamless** repeat modes.
-  - Procedural architectural wall surfaces (Gallery Drywall, Limestone Plaster, White Oak Millwork, Poured Concrete) + custom wall paint picker.
+  - **Default Tintable Grasscloth Wallpaper**: Procedural woven sisal/hemp grasscloth with horizontal reeds, organic slubs, and vertical warp threads — tintable to any color via quick swatches or custom color picker, alongside Gallery Drywall, Limestone Plaster, White Oak Millwork, and Poured Concrete.
   - Camera presets (`3/4`, `Front`, `Profile`, `Macro`), shareable URL hash, and high-resolution PNG mockup export.
 
 ## Local Development

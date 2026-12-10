@@ -668,15 +668,29 @@ export function getFinishById(id: string): LutronFinish {
   );
 }
 
+export type WallTextureType =
+  | 'grasscloth'
+  | 'drywall'
+  | 'plaster'
+  | 'wood'
+  | 'concrete';
+
 export interface WallPreset {
   id: string;
   name: string;
-  textureType: 'drywall' | 'plaster' | 'wood' | 'concrete';
+  textureType: WallTextureType;
   color: string;
   roughness: number;
 }
 
 export const WALL_PRESETS: WallPreset[] = [
+  {
+    id: 'grasscloth',
+    name: 'Grasscloth',
+    textureType: 'grasscloth',
+    color: '#cfc4b0',
+    roughness: 0.91,
+  },
   {
     id: 'gallery-white',
     name: 'Gallery Drywall',
@@ -690,13 +704,6 @@ export const WALL_PRESETS: WallPreset[] = [
     textureType: 'plaster',
     color: '#d4cabd',
     roughness: 0.84,
-  },
-  {
-    id: 'sage-paint',
-    name: 'Architectural Sage',
-    textureType: 'drywall',
-    color: '#8f998c',
-    roughness: 0.88,
   },
   {
     id: 'charcoal-wall',
@@ -719,4 +726,20 @@ export const WALL_PRESETS: WallPreset[] = [
     color: '#9e9c97',
     roughness: 0.86,
   },
+];
+
+export interface WallColorSwatch {
+  name: string;
+  hex: string;
+}
+
+export const WALL_COLOR_SWATCHES: WallColorSwatch[] = [
+  { name: 'Natural Sisal', hex: '#cfc4b0' },
+  { name: 'Warm Cream', hex: '#e5dfd3' },
+  { name: 'Putty Gray', hex: '#b5b1a8' },
+  { name: 'Coastal Mist', hex: '#a9b8bd' },
+  { name: 'Sage Leaf', hex: '#889684' },
+  { name: 'Slate Navy', hex: '#3a4b5c' },
+  { name: 'Deep Forest', hex: '#2e4038' },
+  { name: 'Charcoal', hex: '#303338' },
 ];

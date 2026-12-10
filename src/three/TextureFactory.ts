@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { WallTextureType } from '../data/colors';
 import type { TextAlignment } from '../types';
 
 /**
@@ -223,11 +224,11 @@ export function createBrushedMetalTextures(
 }
 
 /**
- * Generates procedural architectural wall textures (drywall eggshell stipple,
- * venetian plaster, natural white oak grain, or architectural poured concrete).
+ * Generates procedural architectural wall textures (woven tintable grasscloth,
+ * drywall eggshell stipple, venetian plaster, natural white oak grain, or concrete).
  */
 export function createWallTextures(
-  type: 'drywall' | 'plaster' | 'wood' | 'concrete',
+  type: WallTextureType,
   baseHex: string
 ): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
   const size = 512;
@@ -252,10 +253,137 @@ export function createWallTextures(
   bCtx.fillRect(0, 0, size, size);
 
   const rand = mulberry32(
-    type === 'drywall' ? 101 : type === 'plaster' ? 202 : type === 'wood' ? 303 : 404
+    type === 'grasscloth'
+      ? 505
+      : type === 'drywall'
+        ? 101
+        : type === 'plaster'
+          ? 202
+          : type === 'wood'
+            ? 303
+            : 404
   );
 
-  if (type === 'drywall') {
+  if (type === 'grasscloth') {
+    // Seamless tintable woven sisal / hemp grasscloth wallpaper:
+    // Works cleanly across light ivory, natural tan, sage, navy, and dark charcoal
+    const baseHsl = { h: 0, s: 0, l: 0 };
+    baseColor.getHSL(baseHsl);
+    const tmpColor = new THREE.Color();
+
+    const hslCss = (dh: number, ds: number, dl: number, alpha = 1): string => {
+      const h = (baseHsl.h + dh + 1) % 1;
+      const s = Math.max(0, Math.min(1, baseHsl.s + ds));
+      const l = Math.max(0.03, Math.min(0.97, baseHsl.l + dl));
+      tmpColor.setHSL(h, s, l);
+      const r = Math.round(tmpColor.r * 255);
+      const g = Math.round(tmpColor.g * 255);
+      const b = Math.round(tmpColor.b * 255);
+      return alpha >= 1 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${alpha})`;
+    };
+
+    // Slightly shadowed backing paper visible in tiny gaps between woven reeds
+    cCtx.fillStyle = hslCss(0, -0.02, -0.07);
+    cCtx.fillRect(0, 0, size, size);
+    bCtx.fillStyle = '#484848';
+    bCtx.fillRect(0, 0, size, size);
+
+    // Subtle organic horizontal dye bands (characteristic of real hand-dyed grasscloth)
+    for (let i = 0; i < 14; i++) {
+      const bandY = rand() * size;
+      const bandH = 18 + rand() * 52;
+      const dl = (rand() - 0.5) * 0.045;
+      cCtx.fillStyle = hslCss(0, 0, dl, 0.28);
+      cCtx.fillRect(0, bandY, size, bandH);
+      if (bandY + bandH > size) {
+        cCtx.fillRect(0, bandY - size, size, bandH);
+      }
+    }
+
+    // Horizontal woven grass / sisal reeds (seamless horizontally & vertically)
+    let y = 0;
+    while (y < size) {
+      const remaining = size - y;
+      const strandH =
+        remaining < 5.5 ? remaining : 2.2 + rand() * 2.8;
+
+      // Natural fiber-to-fiber color & tonal variation
+      const strandDl = (rand() - 0.5) * 0.11;
+      const strandDs = (rand() - 0.5) * 0.05;
+      const strandDh = (rand() - 0.5) * 0.014;
+
+      // Base reed fill
+      cCtx.fillStyle = hslCss(strandDh, strandDs, strandDl);
+      cCtx.fillRect(0, y, size, Math.max(1, strandH - 0.55));
+
+      // Cylindrical fiber lighting: subtle brighter crown + dark lower crevice
+      cCtx.fillStyle = hslCss(strandDh, strandDs * 0.5, strandDl + 0.04, 0.36);
+      cCtx.fillRect(0, y + 0.4, size, Math.max(0.6, strandH * 0.34));
+
+      cCtx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+      cCtx.fillRect(0, y + strandH - 0.65, size, 0.65);
+
+      // Bump map: bright rounded crown along reed center, dark groove at seam
+      const peakB = Math.round(146 + rand() * 44);
+      const midB = Math.round(peakB - 28);
+      bCtx.fillStyle = `rgb(${midB},${midB},${midB})`;
+      bCtx.fillRect(0, y, size, strandH);
+      bCtx.fillStyle = `rgb(${peakB},${peakB},${peakB})`;
+      bCtx.fillRect(0, y + strandH * 0.2, size, Math.max(0.8, strandH * 0.45));
+      bCtx.fillStyle = '#3c3c3c';
+      bCtx.fillRect(0, y + strandH - 0.7, size, 0.7);
+
+      // Organic slubs, overlapping reed splices & thickened natural fiber knots
+      const slubCount = 3 + Math.floor(rand() * 5);
+      for (let s = 0; s < slubCount; s++) {
+        const sx = rand() * size;
+        const sw = 18 + rand() * 84;
+        const sh = Math.min(strandH * 0.92, 1.2 + rand() * 2.1);
+        const sy = y + (strandH - sh) * 0.4;
+        const slubDl = strandDl + (rand() - 0.48) * 0.14;
+        const slubColor = hslCss(strandDh * 1.4, strandDs, slubDl, 0.72);
+        const slubB = Math.min(242, peakB + 32);
+
+        const drawSlub = (ox: number) => {
+          cCtx.fillStyle = slubColor;
+          cCtx.fillRect(ox, sy, sw, sh);
+          bCtx.fillStyle = `rgba(${slubB},${slubB},${slubB},0.75)`;
+          bCtx.fillRect(ox, sy, sw, sh);
+        };
+        drawSlub(sx);
+        if (sx + sw > size) drawSlub(sx - size);
+      }
+
+      y += strandH;
+    }
+
+    // Fine micro-fibers & subtle grass speckles across the weave
+    for (let i = 0; i < 900; i++) {
+      const fx = rand() * size;
+      const fy = rand() * size;
+      const flen = 8 + rand() * 34;
+      const dl = (rand() - 0.5) * 0.18;
+      cCtx.fillStyle = hslCss(0, 0, dl, 0.24);
+      cCtx.fillRect(fx, fy, flen, 0.9);
+      if (fx + flen > size) {
+        cCtx.fillRect(fx - size, fy, flen, 0.9);
+      }
+    }
+
+    // Iconic fine vertical cotton warp binding threads (evenly divides 512 => 16px)
+    const warpStep = 16;
+    for (let wx = 8; wx < size; wx += warpStep) {
+      const warpDl = baseHsl.l > 0.45 ? -0.09 : 0.08;
+      cCtx.fillStyle = hslCss(0, -0.04, warpDl, 0.25);
+      cCtx.fillRect(wx, 0, 1.15, size);
+      // Tiny highlight beside the binding thread
+      cCtx.fillStyle = hslCss(0, -0.02, 0.06, 0.14);
+      cCtx.fillRect(wx + 1.15, 0, 0.7, size);
+
+      bCtx.fillStyle = 'rgba(215, 215, 215, 0.34)';
+      bCtx.fillRect(wx, 0, 1.2, size);
+    }
+  } else if (type === 'drywall') {
     // Subtle eggshell paint roller stipple
     const imgC = cCtx.getImageData(0, 0, size, size);
     const imgB = bCtx.getImageData(0, 0, size, size);
@@ -383,16 +511,20 @@ export function createWallTextures(
     }
   }
 
+  const repeatCount = type === 'grasscloth' ? 4 : 3;
+
   const map = new THREE.CanvasTexture(colorCanvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(3, 3);
+  map.repeat.set(repeatCount, repeatCount);
+  map.anisotropy = 8;
 
   const bumpMap = new THREE.CanvasTexture(bumpCanvas);
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(3, 3);
+  bumpMap.repeat.set(repeatCount, repeatCount);
+  bumpMap.anisotropy = 8;
 
   return { map, bumpMap };
 }

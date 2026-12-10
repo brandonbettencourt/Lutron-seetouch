@@ -414,13 +414,15 @@ export class SeeTouchScene {
     this.wallMaterial.map = textures.map;
     this.wallMaterial.bumpMap = textures.bumpMap;
     this.wallMaterial.bumpScale =
-      preset.textureType === 'drywall'
-        ? 0.22
-        : preset.textureType === 'plaster'
-          ? 0.42
-          : preset.textureType === 'wood'
-            ? 0.35
-            : 0.48;
+      preset.textureType === 'grasscloth'
+        ? 0.68
+        : preset.textureType === 'drywall'
+          ? 0.22
+          : preset.textureType === 'plaster'
+            ? 0.42
+            : preset.textureType === 'wood'
+              ? 0.35
+              : 0.48;
     this.wallMaterial.color.set(0xffffff);
     this.wallMaterial.roughness = preset.roughness;
     this.wallMaterial.needsUpdate = true;

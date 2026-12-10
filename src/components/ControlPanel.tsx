@@ -21,6 +21,7 @@ import {
 import {
   FINISH_CATEGORIES,
   LUTRON_FINISHES,
+  WALL_COLOR_SWATCHES,
   WALL_PRESETS,
   getFinishById,
   type FinishCategory,
@@ -684,13 +685,15 @@ export function ControlPanel({
             {/* Built-in Architectural Wall Presets */}
             <section className="control-section">
               <div className="section-header">
-                <span className="section-label">Wall Surfaces &amp; Paint</span>
+                <span className="section-label">Wall Covering</span>
               </div>
 
               <div className="wall-grid">
                 {WALL_PRESETS.map((wp) => {
                   const isActive =
                     !state.wallpaper.imageUrl && state.wallPresetId === wp.id;
+                  const chipColor =
+                    isActive ? state.wallColor : wp.color;
                   return (
                     <button
                       type="button"
@@ -701,8 +704,8 @@ export function ControlPanel({
                       onClick={() => onSelectWallPreset(wp.id, wp.color)}
                     >
                       <span
-                        className="swatch-chip"
-                        style={{ backgroundColor: wp.color }}
+                        className={`swatch-chip${wp.textureType === 'grasscloth' ? ' swatch-chip--grasscloth' : ''}`}
+                        style={{ backgroundColor: chipColor }}
                       />
                       <span className="swatch-info">
                         <span className="swatch-name">{wp.name}</span>
@@ -713,17 +716,48 @@ export function ControlPanel({
                 })}
               </div>
 
-              <div className="color-picker-row">
-                <label htmlFor="custom-wall-color">Custom Wall Paint</label>
-                <div className="color-picker-controls">
-                  <span className="color-hex-code">{state.wallColor}</span>
-                  <input
-                    id="custom-wall-color"
-                    type="color"
-                    className="native-color-input"
-                    value={state.wallColor}
-                    onChange={(e) => onChangeWallColor(e.target.value)}
-                  />
+              <div className="wall-color-box">
+                <div className="color-picker-row">
+                  <label htmlFor="custom-wall-color">
+                    {state.wallPresetId === 'grasscloth' &&
+                    !state.wallpaper.imageUrl
+                      ? 'Grasscloth Color'
+                      : 'Wall Covering Color'}
+                  </label>
+                  <div className="color-picker-controls">
+                    <span className="color-hex-code">{state.wallColor}</span>
+                    <input
+                      id="custom-wall-color"
+                      type="color"
+                      className="native-color-input"
+                      value={state.wallColor}
+                      onChange={(e) => onChangeWallColor(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className="mini-swatch-row"
+                  role="group"
+                  aria-label="Quick wall covering colors"
+                >
+                  {WALL_COLOR_SWATCHES.map((sw) => {
+                    const isMatch =
+                      !state.wallpaper.imageUrl &&
+                      state.wallColor.toLowerCase() === sw.hex.toLowerCase();
+                    return (
+                      <button
+                        type="button"
+                        key={sw.hex}
+                        className="mini-swatch-btn"
+                        aria-pressed={isMatch}
+                        aria-label={`Set wall color to ${sw.name}`}
+                        title={`${sw.name} (${sw.hex.toUpperCase()})`}
+                        style={{ backgroundColor: sw.hex }}
+                        onClick={() => onChangeWallColor(sw.hex)}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             </section>

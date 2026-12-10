@@ -40,8 +40,8 @@ function createInitialState(): MockupState {
     roomLight: 90,
     backlight: 72,
     dimmerLevel: 75,
-    wallPresetId: 'gallery-white',
-    wallColor: '#e5e2da',
+    wallPresetId: 'grasscloth',
+    wallColor: '#cfc4b0',
     wallpaper: {
       imageUrl: null,
       fileName: '',
