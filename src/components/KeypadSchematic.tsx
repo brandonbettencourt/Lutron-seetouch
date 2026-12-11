@@ -69,98 +69,87 @@ export function KeypadSchematic({
         strokeWidth="0.8"
       />
 
-      {/* SUNNATA (RA3): Sculpted paddle + right vertical white LED light bar */}
+      {/* SUNNATA (RA3): Single full-width centered paddle with embedded thin vertical white LED light bar */}
       {device.family === 'sunnata' && (
         <g>
-          {/* Main decorator rocker paddle */}
+          {/* Full-width centered decorator rocker paddle */}
           <rect
             x="15.8"
-            y="12"
-            width="16.2"
-            height="42.5"
-            rx="1.1"
+            y="11.6"
+            width="20.4"
+            height="43.8"
+            rx="0.9"
             fill={active ? '#e6ebe7' : '#9ca2ad'}
           />
-          {/* Subtle vertical contour shadow on paddle */}
+          {/* Signature subtle horizontal bi-planar upper half reflection */}
           <rect
-            x="16.4"
-            y="12.5"
-            width="15"
-            height="19"
-            rx="0.8"
-            fill="rgba(255,255,255,0.12)"
+            x="15.8"
+            y="11.6"
+            width="20.4"
+            height="21.4"
+            rx="0.9"
+            fill="rgba(0,0,0,0.08)"
           />
-          {/* Right vertical frosted-white touch light bar */}
+          {/* Sleek embedded thin vertical light bar inside right side of paddle */}
           {device.controlKind === 'switch' ? (
             <rect
-              x="33.4"
-              y="12.5"
-              width="2.8"
-              height="41.5"
-              rx="1.1"
-              fill={active ? '#f5f9ff' : '#cfd8e6'}
+              x="33.3"
+              y="13.5"
+              width="1.35"
+              height="40"
+              rx="0.65"
+              fill={active ? '#ffffff' : '#e6eef8'}
             />
           ) : device.controlKind === 'fan' ? (
             [0, 1, 2, 3].map((step) => {
-              const segH = 8.8;
-              const y = 12.6 + step * (segH + 2.0);
+              const segH = 8.4;
+              const y = 13.6 + step * (segH + 2.0);
               const lit = step >= 1;
               return (
                 <rect
                   key={step}
-                  x="33.4"
+                  x="33.3"
                   y={y}
-                  width="2.8"
+                  width="1.35"
                   height={segH}
-                  rx="0.9"
+                  rx="0.6"
                   fill={
                     lit
-                      ? active
-                        ? '#f6faff'
-                        : '#d5deeb'
-                      : 'rgba(255,255,255,0.2)'
+                      ? '#ffffff'
+                      : 'rgba(30,36,44,0.38)'
                   }
                 />
               );
             })
           ) : (
             <g>
-              {/* Dimmer unlit upper lightbar track */}
+              {/* Unlit upper lightbar slit */}
               <rect
-                x="33.4"
-                y="12.5"
-                width="2.8"
-                height="41.5"
-                rx="1.1"
-                fill="rgba(255,255,255,0.18)"
+                x="33.3"
+                y="13.5"
+                width="1.35"
+                height="40"
+                rx="0.65"
+                fill="rgba(30,36,44,0.35)"
               />
               {/* Lit lower white dimmer fill */}
               <rect
-                x="33.4"
-                y="24"
-                width="2.8"
-                height="30"
-                rx="1.1"
-                fill={active ? '#f6faff' : '#d5deeb'}
-              />
-              {/* Bright active level dot */}
-              <rect
-                x="33.2"
-                y="22.8"
-                width="3.2"
-                height="3.2"
-                rx="1.2"
+                x="33.3"
+                y="24.5"
+                width="1.35"
+                height="29"
+                rx="0.65"
                 fill="#ffffff"
               />
             </g>
           )}
-          {/* Bottom FASS tab */}
+          {/* Flush bottom FASS tab */}
           <rect
-            x="22"
-            y="55.6"
-            width="8"
-            height="1.3"
-            rx="0.5"
+            x="18.2"
+            y="56.1"
+            width="15.6"
+            height="1.2"
+            rx="0.4"
             fill="rgba(255,255,255,0.28)"
           />
         </g>

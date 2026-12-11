@@ -1094,26 +1094,7 @@ export class SeeTouchScene {
     paddleGroup.add(paddleMesh);
     gangGroup.add(paddleGroup);
 
-    // 4. Right-edge dark recessed light-bar trough + single sleek continuous frosted white LED light bar
-    const troughMat = new THREE.MeshStandardMaterial({
-      color: buttonParams.isDarkButton ? 0x101216 : 0x262930,
-      roughness: 0.78,
-      metalness: 0.0,
-    });
-    const troughMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(
-        SUNNATA_BAY.lightBarW + 0.75,
-        SUNNATA_BAY.lightBarH + 0.75
-      ),
-      troughMat
-    );
-    troughMesh.position.set(
-      SUNNATA_BAY.lightBarCenterX,
-      SUNNATA_BAY.windowCenterY,
-      KEYPAD_BAY.bezelFrontZ - 0.85
-    );
-    gangGroup.add(troughMesh);
-
+    // 4. Sleek flush translucent white LED touch light bar embedded inside the right edge of the paddle
     const lightBarAlbedoCanvas = document.createElement('canvas');
     lightBarAlbedoCanvas.width = 64;
     lightBarAlbedoCanvas.height = 512;
@@ -1155,20 +1136,13 @@ export class SeeTouchScene {
       ),
       lightBarMaterial
     );
-    lightBarMesh.position.set(
-      SUNNATA_BAY.lightBarCenterX,
-      SUNNATA_BAY.windowCenterY,
-      0
-    );
-    lightBarMesh.castShadow = true;
-    lightBarMesh.receiveShadow = true;
     lightBarMesh.userData = {
       interactive: true,
       family: 'sunnata',
       part: 'lightbar',
       gangIndex,
     };
-    gangGroup.add(lightBarMesh);
+    paddleGroup.add(lightBarMesh);
 
     this.sunnataHandles.push({
       gangIndex,

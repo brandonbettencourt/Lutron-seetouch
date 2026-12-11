@@ -35,20 +35,21 @@ export const KEYPAD_BAY = {
   cavityBackZ: 5.85,
 } as const;
 
-/** Layout constants for RadioRA 3 Sunnata dimmers, switches & fan controls */
+/** Layout constants for RadioRA 3 Sunnata dimmers, switches & fan controls (CAD-matched to hardware) */
 export const SUNNATA_BAY = {
-  windowW: 28.6,
-  windowH: 60.4,
-  windowCenterY: 1.1,
-  paddleW: 24.4,
-  paddleH: 59.4,
-  paddleCenterX: -1.9,
-  lightBarW: 2.35,
-  lightBarH: 58.6,
-  lightBarCenterX: 12.15,
-  fassW: 10.6,
-  fassH: 1.85,
-  fassCenterY: -31.1,
+  windowW: 28.85,
+  windowH: 62.1,
+  windowCenterY: 0.0,
+  paddleW: 28.35,
+  paddleH: 61.6,
+  paddleCenterX: 0.0,
+  lightBarW: 1.18,
+  lightBarH: 56.2,
+  /** Horizontal offset inside the centered paddle (inset ~2.5mm from paddle right edge) */
+  lightBarLocalX: 11.55,
+  fassW: 22.8,
+  fassH: 1.9,
+  fassCenterY: -31.95,
 } as const;
 
 /** Layout constants for RadioRA 2 / RA3 Maestro dimmers, switches & fan controls (CAD-matched to hardware) */
@@ -583,11 +584,10 @@ export function createLedLensGeometry(
 // =============================================================================
 
 /**
- * Flush decorator insert bezel frame for RadioRA 3 Sunnata controls.
- * Slightly thicker bottom rail accommodates the recessed FASS service pull-tab.
+ * Slim symmetric flush decorator insert bezel frame for RadioRA 3 Sunnata controls.
  */
 export function createSunnataFrameGeometry(): THREE.BufferGeometry {
-  const bevel = 0.28;
+  const bevel = 0.2;
   const shape = createRoundedRectShape(
     KEYPAD_BAY.bezelOuterW - bevel * 2,
     KEYPAD_BAY.bezelOuterH - bevel * 2,
@@ -599,7 +599,7 @@ export function createSunnataFrameGeometry(): THREE.BufferGeometry {
       SUNNATA_BAY.windowCenterY,
       SUNNATA_BAY.windowW + bevel * 2,
       SUNNATA_BAY.windowH + bevel * 2,
-      0.45
+      0.35
     )
   );
   const depth = 2.4;
@@ -608,7 +608,7 @@ export function createSunnataFrameGeometry(): THREE.BufferGeometry {
     bevelEnabled: true,
     bevelThickness: bevel,
     bevelSize: bevel,
-    bevelSegments: 4,
+    bevelSegments: 3,
     curveSegments: 12,
   });
   geom.translate(0, 0, KEYPAD_BAY.bezelFrontZ - depth - bevel);
@@ -625,11 +625,11 @@ export function createFassTabGeometry(
   width: number,
   height: number
 ): THREE.BufferGeometry {
-  const bevel = 0.16;
+  const bevel = 0.14;
   const shape = createRoundedRectShape(
     width - bevel * 2,
     height - bevel * 2,
-    0.25
+    0.22
   );
   const depth = 0.55;
   const geom = new THREE.ExtrudeGeometry(shape, {
@@ -640,82 +640,139 @@ export function createFassTabGeometry(
     bevelSegments: 2,
     curveSegments: 6,
   });
-  geom.translate(0, 0, KEYPAD_BAY.bezelFrontZ - depth + 0.05);
+  geom.translate(0, 0, KEYPAD_BAY.bezelFrontZ - depth + 0.04);
   normalizePlanarUVs(geom, width, height);
   geom.computeVertexNormals();
   return geom;
 }
 
 /**
- * Sculpted RadioRA 3 Sunnata contoured decorator rocker paddle.
- * Features crisp architectural chamfered perimeter, gentle ergonomic vertical
- * sweep, and full side skirts extending back into the dark bezel recess.
- * Centered at Z=0 around its pivot plane so tilting around X looks physically exact.
+ * Evaluates the signature Lutron Sunnata full-width decorator rocker surface height
+ * (mm above local z = 0 pivot plane) with crisp perimeter micro-chamfer and
+ * subtle bi-planar architectural fold across the horizontal midline (v = 0.5).
+ */
+export function evalSunnataPaddleZ(
+  u: number,
+  v: number,
+  width: number,
+  height: number
+): number {
+  const maxProtrusion = 2.15;
+  const dxEdge = Math.min(u, 1 - u) * width;
+  const dyEdge = Math.min(v, 1 - v) * height;
+  const edgeR = 0.65;
+
+  const xMask =
+    dxEdge < edgeR
+      ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - dxEdge / edgeR, 2)))
+      : 1.0;
+  const yMask =
+    dyEdge < edgeR
+      ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - dyEdge / edgeR, 2)))
+      : 1.0;
+
+  // Signature Sunnata crisp horizontal rocker contour:
+  // Upper half & lower half meet at a subtle gentle architectural valley right at v = 0.5,
+  // giving the distinctive subtle two-plane light reflection seen on real Sunnata paddles.
+  const dv = v - 0.5;
+  const smoothAbsDv = Math.sqrt(dv * dv + 0.0018) - Math.sqrt(0.0018);
+  const biPlanarProfile = 0.84 + 0.34 * smoothAbsDv;
+  const crownU = 0.985 + 0.015 * Math.sin(Math.PI * u);
+
+  return maxProtrusion * biPlanarProfile * crownU * xMask * yMask;
+}
+
+/**
+ * Sculpted RadioRA 3 Sunnata full-width decorator rocker paddle.
+ * Built in local paddle coordinates around z = 0 so tilting around X looks physically exact.
  */
 export function createSunnataPaddleGeometry(
   width: number = SUNNATA_BAY.paddleW,
   height: number = SUNNATA_BAY.paddleH
 ): THREE.BufferGeometry {
-  const maxProtrusion = 2.55;
-  // Built in local paddle coordinates where z = 0 is the bezel front plane
   return buildSculptedPadGeometry(
     width,
     height,
-    36,
-    48,
-    0.15,
+    38,
+    56,
+    0.1,
     -2.1,
-    (u, v) => {
-      const dxEdge = Math.min(u, 1 - u) * width;
-      const dyEdge = Math.min(v, 1 - v) * height;
-      const edgeR = 1.15;
-
-      const xMask =
-        dxEdge < edgeR
-          ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - dxEdge / edgeR, 2)))
-          : 1.0;
-      const yMask =
-        dyEdge < edgeR
-          ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - dyEdge / edgeR, 2)))
-          : 1.0;
-
-      // Subtle architectural ergonomic contour: gently fuller near top/bottom,
-      // barely perceptible graceful pillow across the face
-      const crownU = 0.96 + 0.04 * Math.sin(Math.PI * u);
-      const subtleSweepV = 0.965 + 0.035 * Math.cos((v - 0.5) * Math.PI * 1.15);
-      const edgeBlend = xMask * yMask;
-      return maxProtrusion * crownU * subtleSweepV * edgeBlend;
-    },
-    0.12
+    (u, v) => evalSunnataPaddleZ(u, v, width, height),
+    0.1
   );
 }
 
 /**
- * Translucent frosted polycarbonate lens segment for the Sunnata vertical
- * LED touch light bar on the right edge of the paddle.
+ * Sleek flush translucent polycarbonate touch light bar embedded directly inside
+ * the right side of the Sunnata paddle, subdivided along Y so it hugs the paddle's
+ * bi-planar rocker contour seamlessly across the horizontal midline.
  */
 export function createSunnataLightBarSegmentGeometry(
-  width: number,
-  height: number
+  width: number = SUNNATA_BAY.lightBarW,
+  height: number = SUNNATA_BAY.lightBarH
 ): THREE.BufferGeometry {
-  const bevel = 0.24;
-  const shape = createRoundedRectShape(
-    Math.max(0.5, width - bevel * 2),
-    Math.max(0.5, height - bevel * 2),
-    Math.min(0.45, width * 0.28)
+  const segX = 8;
+  const segY = 48;
+  const cols = segX + 1;
+  const rows = segY + 1;
+  const radius = width / 2;
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let iy = 0; iy < rows; iy++) {
+    const vBar = iy / segY;
+    const ly = (vBar - 0.5) * height;
+    const distFromEnd = Math.min(vBar * height, (1 - vBar) * height);
+    const capScale =
+      distFromEnd < radius
+        ? Math.sqrt(Math.max(0.04, 1 - Math.pow(1 - distFromEnd / radius, 2)))
+        : 1.0;
+
+    for (let ix = 0; ix < cols; ix++) {
+      const uBar = ix / segX;
+      const dx = (uBar - 0.5) * width * capScale;
+      const lx = SUNNATA_BAY.lightBarLocalX + dx;
+
+      const uPad = Math.max(
+        0.01,
+        Math.min(0.99, lx / SUNNATA_BAY.paddleW + 0.5)
+      );
+      const vPad = Math.max(
+        0.01,
+        Math.min(0.99, ly / SUNNATA_BAY.paddleH + 0.5)
+      );
+      const surfZ =
+        0.1 +
+        evalSunnataPaddleZ(uPad, vPad, SUNNATA_BAY.paddleW, SUNNATA_BAY.paddleH);
+
+      // Subtle convex lens crown (~0.10mm proud at center, flush at edges into paddle)
+      const lensCrown =
+        0.03 + 0.09 * Math.sin(Math.PI * uBar) * capScale;
+      positions.push(lx, ly, surfZ + lensCrown);
+      uvs.push(uBar, vBar);
+    }
+  }
+
+  for (let iy = 0; iy < segY; iy++) {
+    for (let ix = 0; ix < segX; ix++) {
+      const a = iy * cols + ix;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices.push(a, b, d);
+      indices.push(a, d, c);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(positions, 3)
   );
-  const depth = 1.5;
-  const geom = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 3,
-    curveSegments: 8,
-  });
-  // Front face sits subtly proud (~0.95mm) above bezel front plane, flush with paddle edge
-  geom.translate(0, 0, KEYPAD_BAY.bezelFrontZ - depth + 0.72);
-  normalizePlanarUVs(geom, width, height);
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
   geom.computeVertexNormals();
   return geom;
 }
