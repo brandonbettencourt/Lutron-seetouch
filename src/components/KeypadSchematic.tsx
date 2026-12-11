@@ -166,73 +166,69 @@ export function KeypadSchematic({
         </g>
       )}
 
-      {/* MAESTRO (RA2/RA3): Left green LED column + flat tap paddle + right rocker */}
+      {/* MAESTRO (RA2/RA3): Centered wide tap paddle + slim left green LED dots + slender right rocker */}
       {device.family === 'maestro' && (
         <g>
-          {/* Left status LED column (7 LEDs for Dimmer/Fan, 1 LED for Switch) */}
+          {/* Left status LED column (7 tiny round dots for Dimmer/Fan, 1 dot for Switch) */}
           {device.controlKind === 'switch' ? (
-            <rect
-              x="15.7"
-              y="32"
-              width="1.6"
-              height="3.2"
-              rx="0.7"
+            <circle
+              cx="16.1"
+              cy="33.5"
+              r="0.85"
               fill={active ? '#38d968' : '#2fb858'}
             />
           ) : (
             [0, 1, 2, 3, 4, 5, 6].map((idx) => {
-              const y = 21 + idx * 3.8;
+              const cy = 24.5 + idx * 3.1;
               const isPeak = idx === 2;
               const isBelow = idx > 2;
               return (
-                <rect
+                <circle
                   key={idx}
-                  x="15.7"
-                  y={y}
-                  width="1.5"
-                  height="2.1"
-                  rx="0.6"
+                  cx="16.1"
+                  cy={cy}
+                  r="0.72"
                   fill={
                     isPeak
                       ? '#38d968'
                       : isBelow
-                        ? 'rgba(56,217,104,0.45)'
-                        : 'rgba(255,255,255,0.2)'
+                        ? 'rgba(56,217,104,0.48)'
+                        : 'rgba(255,255,255,0.22)'
                   }
                 />
               );
             })
           )}
 
-          {/* Main flat tap switch paddle */}
+          {/* Centered full-height flat tap switch paddle */}
           <rect
-            x="18.6"
-            y="13"
-            width={device.controlKind === 'switch' ? '17.4' : '12.6'}
-            height="40.5"
-            rx="1.1"
+            x="18.2"
+            y="11.6"
+            width="15.6"
+            height="43.8"
+            rx="0.8"
             fill={active ? '#e6ebe7' : '#9ca2ad'}
           />
 
-          {/* Slender right vertical dimming / fan-speed rocker */}
+          {/* Ultra-slender right vertical dimming / fan-speed rocker */}
           {device.controlKind !== 'switch' && (
             <rect
-              x="32.8"
-              y="19.5"
-              width="3.3"
-              height="27.5"
-              rx="1.0"
+              x="35.1"
+              y="24.2"
+              width="1.8"
+              height="19.6"
+              rx="0.6"
               fill={active ? '#c8d1cc' : '#7f8692'}
             />
           )}
 
           {/* Bottom FASS tab */}
           <rect
-            x="22"
-            y="55.6"
-            width="8"
-            height="1.3"
-            rx="0.5"
+            x="20.2"
+            y="56.1"
+            width="11.6"
+            height="1.2"
+            rx="0.4"
             fill="rgba(255,255,255,0.28)"
           />
         </g>

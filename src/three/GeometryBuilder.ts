@@ -51,23 +51,22 @@ export const SUNNATA_BAY = {
   fassCenterY: -31.1,
 } as const;
 
-/** Layout constants for RadioRA 2 / RA3 Maestro dimmers, switches & fan controls */
+/** Layout constants for RadioRA 2 / RA3 Maestro dimmers, switches & fan controls (CAD-matched to hardware) */
 export const MAESTRO_BAY = {
-  windowCenterY: 1.15,
-  // Dimmer & Fan (with right-side vertical Raise/Lower rocker)
-  dimmerTapW: 17.6,
-  dimmerTapCenterX: -0.35,
-  // Switch (no right rocker — wider clean tap switch)
-  switchTapW: 22.8,
-  switchTapCenterX: 2.1,
-  tapH: 54.6,
-  rockerW: 4.35,
-  rockerH: 34.4,
-  rockerCenterX: 11.65,
-  ledColX: -11.95,
-  fassW: 11.2,
-  fassH: 2.0,
-  fassCenterY: -30.9,
+  tapW: 22.5,
+  tapH: 60.8,
+  tapCenterX: 0.0,
+  tapCenterY: 0.5,
+  rockerW: 2.15,
+  rockerH: 26.5,
+  rockerCenterX: 13.85,
+  rockerCenterY: -0.35,
+  ledColX: -13.65,
+  ledColCenterY: 0.35,
+  ledColSpan: 25.2,
+  fassW: 16.4,
+  fassH: 2.1,
+  fassCenterY: -31.65,
 } as const;
 
 /** Total physical wallplate width in mm for 1–4 gangs */
@@ -727,44 +726,39 @@ export function createSunnataLightBarSegmentGeometry(
 
 /**
  * Flush surround frame for Lutron Maestro controls.
- * Leaves a clean central recess for the tap switch (+ right vertical rocker on Dimmer/Fan)
- * while providing a solid flush left column for the emerald green status LEDs.
+ * Features a large centered tap-switch window flanked symmetrically by a slim
+ * left LED strip and (on Dimmer/Fan) a slender vertical right dimming rocker slot.
  */
 export function createMaestroFrameGeometry(
   hasRocker: boolean
 ): THREE.BufferGeometry {
-  const bevel = 0.28;
+  const bevel = 0.2;
   const shape = createRoundedRectShape(
     KEYPAD_BAY.bezelOuterW - bevel * 2,
     KEYPAD_BAY.bezelOuterH - bevel * 2,
     0.72
   );
 
-  // Tap paddle cutout
-  const tapW = hasRocker ? MAESTRO_BAY.dimmerTapW : MAESTRO_BAY.switchTapW;
-  const tapX = hasRocker
-    ? MAESTRO_BAY.dimmerTapCenterX
-    : MAESTRO_BAY.switchTapCenterX;
-
+  // Centered tap paddle cutout with crisp hairline seam
   shape.holes.push(
     createRoundedRectHoleAt(
-      tapX,
-      MAESTRO_BAY.windowCenterY,
-      tapW + 0.9 + bevel * 2,
-      MAESTRO_BAY.tapH + 0.9 + bevel * 2,
-      0.55
+      MAESTRO_BAY.tapCenterX,
+      MAESTRO_BAY.tapCenterY,
+      MAESTRO_BAY.tapW + 0.45 + bevel * 2,
+      MAESTRO_BAY.tapH + 0.45 + bevel * 2,
+      0.3
     )
   );
 
-  // Right vertical dimming / fan-speed rocker cutout (Dimmer & Fan only)
+  // Slender right vertical dimming / fan-speed rocker cutout (Dimmer & Fan only)
   if (hasRocker) {
     shape.holes.push(
       createRoundedRectHoleAt(
         MAESTRO_BAY.rockerCenterX,
-        MAESTRO_BAY.windowCenterY,
-        MAESTRO_BAY.rockerW + 0.85 + bevel * 2,
-        MAESTRO_BAY.rockerH + 0.85 + bevel * 2,
-        0.5
+        MAESTRO_BAY.rockerCenterY,
+        MAESTRO_BAY.rockerW + 0.42 + bevel * 2,
+        MAESTRO_BAY.rockerH + 0.42 + bevel * 2,
+        0.35
       )
     );
   }
@@ -775,7 +769,7 @@ export function createMaestroFrameGeometry(
     bevelEnabled: true,
     bevelThickness: bevel,
     bevelSize: bevel,
-    bevelSegments: 4,
+    bevelSegments: 3,
     curveSegments: 12,
   });
   geom.translate(0, 0, KEYPAD_BAY.bezelFrontZ - depth - bevel);
@@ -785,25 +779,25 @@ export function createMaestroFrameGeometry(
 }
 
 /**
- * Iconic Lutron Maestro flat-pillowed tap switch paddle.
+ * Iconic Lutron Maestro centered flat tap switch paddle with crisp micro-chamfered edges.
  * Depresses straight inward along Z on tap.
  */
 export function createMaestroTapPaddleGeometry(
-  width: number,
+  width: number = MAESTRO_BAY.tapW,
   height: number = MAESTRO_BAY.tapH
 ): THREE.BufferGeometry {
-  const maxProtrusion = 2.05;
+  const maxProtrusion = 1.65;
   return buildSculptedPadGeometry(
     width,
     height,
-    30,
-    42,
-    KEYPAD_BAY.bezelFrontZ + 0.08,
+    32,
+    46,
+    KEYPAD_BAY.bezelFrontZ + 0.05,
     KEYPAD_BAY.cavityBackZ + 0.3,
     (u, v) => {
       const dxEdge = Math.min(u, 1 - u) * width;
       const dyEdge = Math.min(v, 1 - v) * height;
-      const edgeR = 1.25;
+      const edgeR = 0.55;
 
       const xMask =
         dxEdge < edgeR
@@ -814,37 +808,36 @@ export function createMaestroTapPaddleGeometry(
           ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - dyEdge / edgeR, 2)))
           : 1.0;
 
-      // Clean smooth flat-pillowed Lutron Maestro face
-      const crownU = 0.94 + 0.06 * Math.sin(Math.PI * u);
-      const crownV = 0.95 + 0.05 * Math.sin(Math.PI * v);
+      // Real Maestro tap switch is remarkably crisp and flat with a barely perceptible sheen crown
+      const crownU = 0.985 + 0.015 * Math.sin(Math.PI * u);
+      const crownV = 0.99 + 0.01 * Math.sin(Math.PI * v);
       return maxProtrusion * crownU * crownV * xMask * yMask;
     },
-    0.12
+    0.1
   );
 }
 
 /**
  * Slender vertical right-side dimming / fan-speed rocker for Lutron Maestro.
  * Built in local Z around the bezel front plane so top/bottom clicks tilt cleanly around X.
- * Gently concave at center, rising toward top (▲) and bottom (▼) finger tips.
  */
 export function createMaestroRockerGeometry(
   width: number = MAESTRO_BAY.rockerW,
   height: number = MAESTRO_BAY.rockerH
 ): THREE.BufferGeometry {
-  const maxProtrusion = 2.45;
+  const maxProtrusion = 1.95;
   return buildSculptedPadGeometry(
     width,
     height,
-    14,
-    32,
-    0.12,
+    12,
+    28,
+    0.08,
     -1.9,
     (u, v) => {
       const dxEdge = Math.min(u, 1 - u) * width;
       const dyEdge = Math.min(v, 1 - v) * height;
-      const edgeRx = 0.65;
-      const edgeRy = 0.95;
+      const edgeRx = 0.42;
+      const edgeRy = 0.55;
 
       const xMask =
         dxEdge < edgeRx
@@ -855,34 +848,26 @@ export function createMaestroRockerGeometry(
           ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - dyEdge / edgeRy, 2)))
           : 1.0;
 
-      // Subtle ergonomic rocker saddle: higher at top & bottom ends, slight dip at center
-      const dCenter = Math.abs(v - 0.5) * 2; // 0 at center, 1 at ends
-      const saddle = 0.72 + 0.28 * Math.pow(dCenter, 1.35);
-      const crownU = 0.92 + 0.08 * Math.sin(Math.PI * u);
+      // Subtle architectural rocker profile: slightly proud toward top & bottom ends
+      const dCenter = Math.abs(v - 0.5) * 2;
+      const saddle = 0.8 + 0.2 * Math.pow(dCenter, 1.4);
+      const crownU = 0.93 + 0.07 * Math.sin(Math.PI * u);
       return maxProtrusion * saddle * crownU * xMask * yMask;
     },
-    0.08
+    0.06
   );
 }
 
 /**
- * Tiny flush emerald-green status LED lens pip for Maestro's left indicator column
- * (7 LEDs on Dimmer/Fan, 1 LED on Switch).
+ * Tiny flush circular pinpoint emerald-green status LED lens for Maestro's
+ * left indicator column (7 round pinpoint LEDs on Dimmer/Fan, 1 LED on Switch).
  */
 export function createMaestroLedPipGeometry(): THREE.BufferGeometry {
-  const w = 1.25;
-  const h = 2.15;
-  const shape = createRoundedRectShape(w, h, w * 0.45);
-  const geom = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.4,
-    bevelEnabled: true,
-    bevelThickness: 0.08,
-    bevelSize: 0.07,
-    bevelSegments: 2,
-    curveSegments: 8,
-  });
-  // Flush with front of Maestro bezel frame, proud by ~0.12mm
-  geom.translate(0, 0, KEYPAD_BAY.bezelFrontZ - 0.34);
+  const geom = new THREE.CylinderGeometry(0.41, 0.44, 0.48, 16);
+  // Orient cylinder axis along +Z (facing out of the wallplate)
+  geom.rotateX(Math.PI / 2);
+  // Slightly proud of the bezel front face (~0.08mm) like real flush light pipes
+  geom.translate(0, 0, KEYPAD_BAY.bezelFrontZ - 0.16);
   geom.computeVertexNormals();
   return geom;
 }

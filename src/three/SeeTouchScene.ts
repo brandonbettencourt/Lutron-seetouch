@@ -36,7 +36,6 @@ import {
 import {
   createBrushedMetalTextures,
   createButtonEngravingTextures,
-  createMaestroRockerTextures,
   createPolymerMicroGrainTexture,
   createRaiseLowerTextures,
   createStudioEnvironment,
@@ -1218,18 +1217,13 @@ export class SeeTouchScene {
     fassMesh.receiveShadow = true;
     gangGroup.add(fassMesh);
 
-    // 3. Large smooth flat-pillowed Maestro Tap Switch Paddle
-    const tapW = hasRocker ? MAESTRO_BAY.dimmerTapW : MAESTRO_BAY.switchTapW;
-    const tapX = hasRocker
-      ? MAESTRO_BAY.dimmerTapCenterX
-      : MAESTRO_BAY.switchTapCenterX;
-
+    // 3. Centered crisp flat Maestro Tap Switch Paddle
     const tapGroup = new THREE.Group();
-    tapGroup.position.set(tapX, MAESTRO_BAY.windowCenterY, 0);
+    tapGroup.position.set(MAESTRO_BAY.tapCenterX, MAESTRO_BAY.tapCenterY, 0);
 
     const tapMat = this.createDevicePolymerMaterial(buttonParams);
     const tapMesh = new THREE.Mesh(
-      createMaestroTapPaddleGeometry(tapW, MAESTRO_BAY.tapH),
+      createMaestroTapPaddleGeometry(MAESTRO_BAY.tapW, MAESTRO_BAY.tapH),
       tapMat
     );
     tapMesh.castShadow = true;
@@ -1243,35 +1237,18 @@ export class SeeTouchScene {
     tapGroup.add(tapMesh);
     gangGroup.add(tapGroup);
 
-    // 4. Right narrow vertical Raise/Lower dimming or fan-speed rocker (Dimmer & Fan)
+    // 4. Slender right vertical Raise/Lower dimming or fan-speed rocker (Dimmer & Fan)
     let rockerGroup: THREE.Group | undefined;
     let rockerMesh: THREE.Mesh | undefined;
     if (hasRocker) {
       rockerGroup = new THREE.Group();
       rockerGroup.position.set(
         MAESTRO_BAY.rockerCenterX,
-        MAESTRO_BAY.windowCenterY,
+        MAESTRO_BAY.rockerCenterY,
         KEYPAD_BAY.bezelFrontZ
       );
 
-      const rockerTex = createMaestroRockerTextures({
-        buttonHex: buttonParams.hex,
-        isDarkButton: buttonParams.isDarkButton,
-        surface: buttonParams.surface,
-      });
-
-      const rockerMat = new THREE.MeshPhysicalMaterial({
-        color: 0xffffff,
-        map: rockerTex.map,
-        bumpMap: rockerTex.bumpMap,
-        bumpScale: 0.14,
-        roughness: buttonParams.roughness,
-        metalness: 0.0,
-        clearcoat: buttonParams.clearcoat,
-        clearcoatRoughness: buttonParams.clearcoatRoughness,
-        envMapIntensity: 0.95,
-      });
-
+      const rockerMat = this.createDevicePolymerMaterial(buttonParams);
       rockerMesh = new THREE.Mesh(
         createMaestroRockerGeometry(MAESTRO_BAY.rockerW, MAESTRO_BAY.rockerH),
         rockerMat
@@ -1288,18 +1265,17 @@ export class SeeTouchScene {
       gangGroup.add(rockerGroup);
     }
 
-    // 5. Left vertical column of emerald-green status LEDs (7 on Dimmer/Fan, 1 on Switch)
+    // 5. Slim left vertical column of pinpoint circular emerald-green LEDs (7 on Dimmer/Fan, 1 on Switch)
     const ledCount = hasRocker ? 7 : 1;
     const ledMaterials: THREE.MeshPhysicalMaterial[] = [];
-    const colSpan = 31.0; // vertical span for the 7 LEDs (bottom-to-top)
 
     for (let i = 0; i < ledCount; i++) {
       const yPos =
         ledCount === 1
-          ? MAESTRO_BAY.windowCenterY
-          : MAESTRO_BAY.windowCenterY -
-            colSpan / 2 +
-            (i / (ledCount - 1)) * colSpan;
+          ? MAESTRO_BAY.ledColCenterY
+          : MAESTRO_BAY.ledColCenterY -
+            MAESTRO_BAY.ledColSpan / 2 +
+            (i / (ledCount - 1)) * MAESTRO_BAY.ledColSpan;
 
       const ledMat = new THREE.MeshPhysicalMaterial({
         color: buttonParams.isDarkButton ? 0x263128 : 0xbcc5bc,
