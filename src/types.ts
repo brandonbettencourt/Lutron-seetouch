@@ -1,43 +1,83 @@
-import type { ConfigCode, KeypadStyle } from './data/configurations';
+import {
+  ALL_DEVICES,
+  getDeviceSpec,
+  isSeeTouchSpec,
+  type DeviceCode,
+  type KeypadStyle,
+} from './data/configurations';
+import type { LutronFinish } from './data/colors';
 
 export type TextAlignment = 'left' | 'center' | 'right';
 export type TextCasing = 'as-typed' | 'title' | 'upper';
 export type CameraPresetId = 'hero' | 'front' | 'side' | 'macro';
 export type WallpaperRepeatMode = 'tile' | 'mirror';
+export type GangCount = 1 | 2 | 3 | 4;
 
 export interface WallpaperState {
-  /** Object URL or data URL of uploaded custom wallpaper image (null = use preset wall) */
   imageUrl: string | null;
   fileName: string;
-  /** Real-world horizontal pattern repeat width in inches (2..36 in) */
   repeatWidthInches: number;
   repeatMode: WallpaperRepeatMode;
-  /** Natural image aspect ratio (width / height) to preserve exact pattern proportions */
   naturalAspect: number;
+}
+
+/** Per-gang device configuration & interactive state */
+export interface GangSlotState {
+  deviceCode: DeviceCode;
+  /** Engraving labels for seeTouch keypads (up to 6 buttons) */
+  labels: string[];
+  /** Active green status LED states for seeTouch keypads */
+  activeLeds: boolean[];
+  /** On/Off power state for Sunnata / Maestro dimmers, switches, and fan controls */
+  isOn: boolean;
+  /** Dimmer level (0..100) or Fan speed step (1..4 mapped to 25/50/75/100) */
+  level: number;
 }
 
 export interface MockupState {
   style: KeypadStyle;
-  configCode: ConfigCode;
+  gangCount: GangCount;
+  /** Currently focused gang slot in the Inspector (0..gangCount-1) */
+  selectedGangIndex: number;
+  /** Always holds 4 slots so switching gang count down and back preserves configurations */
+  gangs: GangSlotState[];
   finishId: string;
-  /** Custom labels keyed by button slot index (0..5) */
-  labels: string[];
-  /** Active green status LED states keyed by button slot index (0..5) */
-  activeLeds: boolean[];
   textAlignment: TextAlignment;
   textCasing: TextCasing;
-  /** Ambient room light 0 (dark bedroom) .. 100 (bright architectural daylight) */
   roomLight: number;
-  /** Green backlit engraving intensity 0 .. 100 */
   backlight: number;
-  /** Simulated dimmer level controlled by Raise/Lower rocker (0..100) */
-  dimmerLevel: number;
-  /** Wall backdrop preset ID */
   wallPresetId: string;
-  /** Custom wall color override (hex) */
   wallColor: string;
-  /** Optional custom uploaded wallpaper image & repeat scaling */
   wallpaper: WallpaperState;
+}
+
+export function createDefaultGangSlot(
+  deviceCode: DeviceCode,
+  gangIndex: number = 0
+): GangSlotState {
+  const spec = getDeviceSpec(deviceCode);
+  if (isSeeTouchSpec(spec)) {
+    const mainSlots = spec.slots.filter((s) => !s.isRaiseLower);
+    return {
+      deviceCode,
+      labels: mainSlots.map((s) => s.defaultLabel),
+      activeLeds: mainSlots.map((s) => Boolean(s.defaultActive)),
+      isOn: true,
+      level: 75,
+    };
+  }
+  return {
+    deviceCode,
+    labels: ['Welcome', 'Entertain', 'Relax', 'Pathway', 'All Off'],
+    activeLeds: [true, false, false, false, false],
+    isOn: true,
+    level:
+      spec.controlKind === 'fan'
+        ? 75
+        : gangIndex % 2 === 0
+          ? 75
+          : 55,
+  };
 }
 
 export function formatEngravingText(
@@ -55,27 +95,61 @@ export function formatEngravingText(
   return trimmed;
 }
 
-export function getLutronSku(
+export function getDeviceSku(
   style: KeypadStyle,
-  configCode: ConfigCode,
-  finishCode: string
+  deviceCode: DeviceCode,
+  finish: LutronFinish
+): string {
+  const spec = getDeviceSpec(deviceCode);
+  if (spec.family === 'sunnata') {
+    const code = finish.sunnataCode ?? finish.code;
+    return `${deviceCode}-${code}`;
+  }
+  if (spec.family === 'maestro') {
+    return `${deviceCode}-${finish.code}`;
+  }
+  if (style === 'architectural') {
+    return `HQWA-${deviceCode}N-${finish.code}`;
+  }
+  return `HQRD-${deviceCode}-${finish.code}`;
+}
+
+export function getWallplateSku(
+  style: KeypadStyle,
+  gangCount: GangCount,
+  finish: LutronFinish
 ): string {
   if (style === 'architectural') {
-    return `HQWA-${configCode}N-${finishCode}`;
+    return `NT-${gangCount}-${finish.code}`;
   }
-  return `HQRD-${configCode}-${finishCode}`;
+  if (finish.category === 'satin') {
+    return `SC-${gangCount}-${finish.sunnataCode ?? finish.code}`;
+  }
+  return `CW-${gangCount}-${finish.code}`;
 }
 
 export function encodeStateToHash(state: MockupState): string {
   const params = new URLSearchParams();
   params.set('s', state.style);
-  params.set('c', state.configCode);
+  params.set('g', String(state.gangCount));
   params.set('f', state.finishId);
-  params.set('l', state.labels.join('|'));
-  params.set(
-    'led',
-    state.activeLeds.map((b) => (b ? '1' : '0')).join('')
-  );
+  const activeGangs = state.gangs.slice(0, state.gangCount);
+  params.set('d', activeGangs.map((g) => g.deviceCode).join(','));
+
+  // Encode labels & LEDs for any seeTouch gangs
+  activeGangs.forEach((gang, idx) => {
+    const spec = getDeviceSpec(gang.deviceCode);
+    if (isSeeTouchSpec(spec)) {
+      params.set(`l${idx}`, gang.labels.join('|'));
+      params.set(
+        `led${idx}`,
+        gang.activeLeds.map((b) => (b ? '1' : '0')).join('')
+      );
+    } else {
+      params.set(`lv${idx}`, `${gang.isOn ? 1 : 0}:${Math.round(gang.level)}`);
+    }
+  });
+
   params.set('a', state.textAlignment);
   params.set('tc', state.textCasing);
   params.set('rl', String(Math.round(state.roomLight)));
@@ -85,6 +159,8 @@ export function encodeStateToHash(state: MockupState): string {
   return `#${params.toString()}`;
 }
 
+const VALID_CODES = new Set<string>(ALL_DEVICES.map((d) => d.code));
+
 export function decodeStateFromHash(
   hash: string,
   fallback: MockupState
@@ -93,10 +169,53 @@ export function decodeStateFromHash(
   try {
     const params = new URLSearchParams(hash.replace(/^#/, ''));
     const style = params.get('s');
-    const configCode = params.get('c');
     const finishId = params.get('f');
-    const labelsRaw = params.get('l');
-    const ledRaw = params.get('led');
+    const gangRaw = params.get('g');
+    const parsedGangs = Number(gangRaw);
+    const gangCount: GangCount =
+      parsedGangs >= 1 && parsedGangs <= 4
+        ? (parsedGangs as GangCount)
+        : fallback.gangCount;
+
+    const gangs: GangSlotState[] = fallback.gangs.map((g) => ({
+      ...g,
+      labels: [...g.labels],
+      activeLeds: [...g.activeLeds],
+    }));
+
+    // Support both new multi-gang `d=` and legacy single-gang `c=` URLs
+    const devicesRaw = params.get('d');
+    const legacyCode = params.get('c');
+
+    if (devicesRaw) {
+      const codes = devicesRaw.split(',');
+      for (let i = 0; i < Math.min(4, codes.length); i++) {
+        const code = codes[i];
+        if (VALID_CODES.has(code)) {
+          const baseSlot = createDefaultGangSlot(code as DeviceCode, i);
+          const lRaw = params.get(`l${i}`);
+          const ledRaw = params.get(`led${i}`);
+          const lvRaw = params.get(`lv${i}`);
+          if (lRaw) baseSlot.labels = lRaw.split('|');
+          if (ledRaw) baseSlot.activeLeds = ledRaw.split('').map((c) => c === '1');
+          if (lvRaw) {
+            const [onPart, lvlPart] = lvRaw.split(':');
+            baseSlot.isOn = onPart === '1';
+            const n = Number(lvlPart);
+            if (!Number.isNaN(n)) baseSlot.level = Math.max(0, Math.min(100, n));
+          }
+          gangs[i] = baseSlot;
+        }
+      }
+    } else if (legacyCode && VALID_CODES.has(legacyCode)) {
+      const baseSlot = createDefaultGangSlot(legacyCode as DeviceCode, 0);
+      const lRaw = params.get('l');
+      const ledRaw = params.get('led');
+      if (lRaw) baseSlot.labels = lRaw.split('|');
+      if (ledRaw) baseSlot.activeLeds = ledRaw.split('').map((c) => c === '1');
+      gangs[0] = baseSlot;
+    }
+
     const align = params.get('a');
     const casing = params.get('tc');
     const rl = params.get('rl');
@@ -110,12 +229,10 @@ export function decodeStateFromHash(
         style === 'designer' || style === 'architectural'
           ? style
           : fallback.style,
-      configCode: (configCode as ConfigCode) || fallback.configCode,
+      gangCount,
+      selectedGangIndex: 0,
+      gangs,
       finishId: finishId || fallback.finishId,
-      labels: labelsRaw ? labelsRaw.split('|') : fallback.labels,
-      activeLeds: ledRaw
-        ? ledRaw.split('').map((ch) => ch === '1')
-        : fallback.activeLeds,
       textAlignment:
         align === 'left' || align === 'center' || align === 'right'
           ? align
@@ -124,8 +241,14 @@ export function decodeStateFromHash(
         casing === 'as-typed' || casing === 'title' || casing === 'upper'
           ? casing
           : fallback.textCasing,
-      roomLight: rl !== null && !Number.isNaN(Number(rl)) ? Number(rl) : fallback.roomLight,
-      backlight: bl !== null && !Number.isNaN(Number(bl)) ? Number(bl) : fallback.backlight,
+      roomLight:
+        rl !== null && !Number.isNaN(Number(rl))
+          ? Number(rl)
+          : fallback.roomLight,
+      backlight:
+        bl !== null && !Number.isNaN(Number(bl))
+          ? Number(bl)
+          : fallback.backlight,
       wallPresetId: wp || fallback.wallPresetId,
       wallColor:
         wc && /^[0-9a-fA-F]{6}$/.test(wc) ? `#${wc}` : fallback.wallColor,

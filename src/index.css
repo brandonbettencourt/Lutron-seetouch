@@ -159,6 +159,12 @@ input:focus-visible {
   color: var(--text-primary);
 }
 
+.sku-badge--sub {
+  background: var(--accent-dim);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+}
+
 .spec-meta {
   display: flex;
   align-items: center;
@@ -549,8 +555,98 @@ input:focus-visible {
   color: var(--text-secondary);
 }
 
+.seg-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.seg-btn:disabled:hover {
+  color: var(--text-secondary);
+}
+
 /* =========================================================================
-   Configuration Layout Grid (3-6 Buttons)
+   Multi-Gang Slot Selector & Device Group Headers
+   ========================================================================= */
+
+.gang-slot-bar {
+  display: grid;
+  gap: 5px;
+  user-select: none;
+}
+
+.gang-slot-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.gang-slot-btn:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.gang-slot-btn[aria-pressed='true'] {
+  background: var(--bg-surface-active);
+  border-color: var(--accent-border);
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px rgba(56, 217, 104, 0.22);
+}
+
+.gang-slot-num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.gang-slot-btn[aria-pressed='true'] .gang-slot-num {
+  color: var(--accent-text);
+}
+
+.gang-slot-name {
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.device-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.device-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: 0.01em;
+}
+
+.device-group-badge {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* =========================================================================
+   Configuration Layout Grid (Sunnata, Maestro & seeTouch)
    ========================================================================= */
 
 .config-grid {
@@ -614,6 +710,15 @@ input:focus-visible {
 .config-note strong {
   color: var(--text-primary);
   font-weight: 500;
+}
+
+.config-note code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.07);
+  padding: 1px 4px;
+  border-radius: 4px;
 }
 
 /* =========================================================================

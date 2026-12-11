@@ -790,3 +790,220 @@ export function createRaiseLowerTextures(params: {
 
   return { map, emissiveMap, bumpMap };
 }
+
+/**
+ * Generates subtle molded Raise (▲) / Lower (▼) micro-chevron textures
+ * for Lutron Maestro's slender right-side dimming / fan-speed rocker.
+ */
+export function createMaestroRockerTextures(params: {
+  buttonHex: string;
+  isDarkButton: boolean;
+  surface: 'gloss' | 'satin' | 'matte';
+}): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const width = 128;
+  const height = 512;
+
+  const albedoCanvas = document.createElement('canvas');
+  albedoCanvas.width = width;
+  albedoCanvas.height = height;
+  const aCtx = albedoCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = width;
+  bumpCanvas.height = height;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  aCtx.fillStyle = params.buttonHex;
+  aCtx.fillRect(0, 0, width, height);
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, width, height);
+
+  if (params.surface !== 'gloss') {
+    const rand = mulberry32(9091);
+    const grainAmp = params.surface === 'matte' ? 14 : 9;
+    const bImg = bCtx.getImageData(0, 0, width, height);
+    for (let i = 0; i < bImg.data.length; i += 4) {
+      const v = Math.round(128 + (rand() - 0.5) * grainAmp);
+      bImg.data[i] = v;
+      bImg.data[i + 1] = v;
+      bImg.data[i + 2] = v;
+    }
+    bCtx.putImageData(bImg, 0, 0);
+  }
+
+  // Subtle molded dimples near top (▲) and bottom (▼)
+  const drawChevron = (ctx: CanvasRenderingContext2D, cy: number, up: boolean) => {
+    const cx = width / 2;
+    const hw = 24;
+    const hh = 13;
+    ctx.beginPath();
+    if (up) {
+      ctx.moveTo(cx, cy - hh);
+      ctx.lineTo(cx + hw, cy + hh);
+      ctx.lineTo(cx - hw, cy + hh);
+    } else {
+      ctx.moveTo(cx, cy + hh);
+      ctx.lineTo(cx + hw, cy - hh);
+      ctx.lineTo(cx - hw, cy - hh);
+    }
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  aCtx.fillStyle = params.isDarkButton
+    ? 'rgba(255, 255, 255, 0.16)'
+    : 'rgba(20, 24, 28, 0.16)';
+  drawChevron(aCtx, 92, true);
+  drawChevron(aCtx, height - 92, false);
+
+  bCtx.fillStyle = '#3c3c3c';
+  drawChevron(bCtx, 92, true);
+  drawChevron(bCtx, height - 92, false);
+
+  const map = new THREE.CanvasTexture(albedoCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.anisotropy = 4;
+
+  return { map, bumpMap };
+}
+
+/**
+ * Renders the sleek continuous frosted-white LED touch light bar textures
+ * (frosted pearlescent albedo + pure LED emissive glow) for Lutron RadioRA 3 Sunnata.
+ */
+export function drawSunnataLightBarCanvases(
+  albedoCanvas: HTMLCanvasElement,
+  emissiveCanvas: HTMLCanvasElement,
+  params: {
+    controlKind: 'dimmer' | 'switch' | 'fan';
+    isOn: boolean;
+    level: number;
+    isDarkButton: boolean;
+  }
+): void {
+  const w = albedoCanvas.width;
+  const h = albedoCanvas.height;
+  const aCtx = albedoCanvas.getContext('2d')!;
+  const eCtx = emissiveCanvas.getContext('2d')!;
+
+  // Albedo base: frosted pearlescent diffuser on light plates, smoked translucent gray on dark plates
+  aCtx.fillStyle = params.isDarkButton ? '#333842' : '#c6ccd6';
+  aCtx.fillRect(0, 0, w, h);
+
+  // Emissive base: pure black where unlit so night mode only illuminates active LEDs
+  eCtx.fillStyle = '#000000';
+  eCtx.fillRect(0, 0, w, h);
+
+  const padY = 14;
+  const usableH = h - padY * 2;
+
+  const paintGlow = (ctx: CanvasRenderingContext2D, isEmissive: boolean) => {
+    if (params.controlKind === 'switch') {
+      const grad = ctx.createLinearGradient(0, padY, 0, h - padY);
+      if (params.isOn) {
+        grad.addColorStop(0, 'rgba(232,240,255,0.75)');
+        grad.addColorStop(0.5, 'rgba(255,255,255,1.0)');
+        grad.addColorStop(1, 'rgba(232,240,255,0.75)');
+      } else {
+        grad.addColorStop(0, 'rgba(215,228,250,0.16)');
+        grad.addColorStop(0.5, 'rgba(230,240,255,0.45)');
+        grad.addColorStop(1, 'rgba(215,228,250,0.16)');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, padY, w, usableH);
+    } else if (params.controlKind === 'fan') {
+      const activeSteps = params.isOn
+        ? Math.max(1, Math.min(4, Math.round(params.level / 25)))
+        : 0;
+      const slotH = usableH / 4;
+      for (let s = 0; s < 4; s++) {
+        const yBottom = h - padY - s * slotH;
+        const yCenter = yBottom - slotH / 2;
+        const lit = params.isOn && s < activeSteps;
+        const isTopLit = lit && s === activeSteps - 1;
+        const isLocator = !params.isOn && s === 0;
+
+        if (lit || isLocator) {
+          const glow = ctx.createRadialGradient(
+            w / 2,
+            yCenter,
+            2,
+            w / 2,
+            yCenter,
+            slotH * 0.56
+          );
+          const alpha = isTopLit ? 1.0 : lit ? 0.72 : 0.42;
+          glow.addColorStop(0, `rgba(255,255,255,${alpha})`);
+          glow.addColorStop(0.55, `rgba(236,244,255,${alpha * 0.65})`);
+          glow.addColorStop(1, 'rgba(220,234,255,0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, yBottom - slotH + 6, w, slotH - 12);
+        }
+        if (s > 0 && !isEmissive) {
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.fillRect(4, yBottom - 2, w - 8, 4);
+        }
+      }
+    } else {
+      // Sunnata PRO Dimmer: continuous smooth frosted light bar with bright pinpoint level dot
+      const frac = Math.max(0.04, Math.min(1, params.level / 100));
+      const levelY = h - padY - frac * usableH;
+
+      if (params.isOn) {
+        const fillGrad = ctx.createLinearGradient(0, h - padY, 0, levelY);
+        fillGrad.addColorStop(0, 'rgba(230,238,255,0.45)');
+        fillGrad.addColorStop(0.75, 'rgba(242,248,255,0.75)');
+        fillGrad.addColorStop(1, 'rgba(255,255,255,0.98)');
+        ctx.fillStyle = fillGrad;
+        ctx.fillRect(0, levelY, w, h - padY - levelY);
+
+        const dotGrad = ctx.createRadialGradient(
+          w / 2,
+          levelY,
+          2,
+          w / 2,
+          levelY,
+          44
+        );
+        dotGrad.addColorStop(0, 'rgba(255,255,255,1.0)');
+        dotGrad.addColorStop(0.32, 'rgba(246,250,255,0.92)');
+        dotGrad.addColorStop(1, 'rgba(230,242,255,0)');
+        ctx.fillStyle = dotGrad;
+        ctx.fillRect(0, Math.max(0, levelY - 46), w, 92);
+      } else {
+        const locY = h - padY - 34;
+        const locGrad = ctx.createRadialGradient(
+          w / 2,
+          locY,
+          2,
+          w / 2,
+          locY,
+          64
+        );
+        locGrad.addColorStop(0, 'rgba(238,246,255,0.58)');
+        locGrad.addColorStop(0.55, 'rgba(220,234,255,0.22)');
+        locGrad.addColorStop(1, 'rgba(215,230,255,0)');
+        ctx.fillStyle = locGrad;
+        ctx.fillRect(0, Math.max(0, locY - 68), w, 136);
+      }
+    }
+  };
+
+  paintGlow(aCtx, false);
+  paintGlow(eCtx, true);
+
+  // Subtle curved frosted-glass edge shading on albedo
+  const edgeGrad = aCtx.createLinearGradient(0, 0, w, 0);
+  edgeGrad.addColorStop(0, 'rgba(0,0,0,0.16)');
+  edgeGrad.addColorStop(0.24, 'rgba(255,255,255,0.06)');
+  edgeGrad.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+  edgeGrad.addColorStop(0.76, 'rgba(255,255,255,0.06)');
+  edgeGrad.addColorStop(1, 'rgba(0,0,0,0.16)');
+  aCtx.fillStyle = edgeGrad;
+  aCtx.fillRect(0, 0, w, h);
+}
+
+

@@ -1,27 +1,26 @@
-# Lutron seeTouch® 3D Keypad Studio
+# Lutron 3D Wallplate Studio — seeTouch®, Sunnata® & Maestro®
 
-An interactive, photorealistic Three.js configurator for **Lutron seeTouch®** wall-mount lighting keypads.
+An interactive, photorealistic Three.js configurator for **1–4 gang Lutron wallplates** featuring **seeTouch® keypads**, **RadioRA 3 Sunnata®**, and **RadioRA 2 / RA3 Maestro®** dimmers, switches, and fan controls.
 
 ## Features
 
-- **Wallplate Styles (True-to-Scale mm CAD Geometry)**
-  - **Designer (Claro® / Satin Colors®)**: `4 11/16" × 2 15/16" × 5/16"` (`119 × 75 × 8 mm`) screwless wallplate with rounded corners and crisp edges.
-  - **Architectural (Nova T*® Matte & Metal)**: `4 9/16" × 2 3/4" × 5/16"` (`116 × 70 × 8 mm`) square-corner beveled wallplate, including authentic matte-black polycarbonate side adapter trim on metal finishes.
-- **Official 3–6 Button Configurations**
-  - `W3BS`, `W3BSRL`, `W3S`, `W4BS`, `W4S`, `W5B`, `W5BRL`, `W6B`, `W6BRL` — featuring upward-angled sculpted pillowed seeTouch buttons, flush green status LEDs, and optional bottom Raise/Lower (`▼`/`▲`) dimming rockers.
-- **Verified Official Lutron seeTouch® Finishes (36 Available)**
-  - **Claro® Gloss** (7): White, Ivory, Almond, Light Almond, Gray, Brown, Black.
-  - **Satin Colors®** (6): Snow, Biscuit, Taupe, Palladium, Midnight, Hot *(matching Lutron P/N 367-2918 seeTouch availability, excluding Sunnata-only Satin finishes)*.
-  - **Architectural Matte** (10): White, Ivory, Almond, Light Almond, Beige, Taupe, Gray, Sienna, Brown, Black.
-  - **Metal Wallplates** (13): Stainless Steel (`SS`) + 12 Architectural Metals paired with Midnight/Black polymer buttons.
-- **Custom Backlit Engraving & Interactive Controls**
-  - Live per-button engraving labels, room presets, alignment (`Left` / `Center` / `Right`), casing (`As Typed` / `Title Case` / `ALL CAPS`), and green Lutron laser-etched backlighting.
-  - Click any 3D button directly on the keypad to animate tactile switch travel and toggle its green status LED.
+- **1–4 Gang True-to-Scale Wallplates (NEMA `1.8125"` / `46.04 mm` Pitch)**
+  - **Designer (Claro® `CW-1..4` / Satin Colors® `SC-1..4`)**: `4 11/16"` tall × `2 15/16"`, `4 3/4"`, `6 9/16"`, or `8 3/8"` wide screwless wallplate.
+  - **Architectural (Nova T*® `NT-1..4`)**: `4 9/16"` tall square-corner beveled wallplate for seeTouch-only assemblies, including authentic matte-black polycarbonate rear adapter trim on metal finishes.
+- **Mix & Match Devices Gang-by-Gang**
+  - **RadioRA 3 Sunnata®**: PRO Dimmer (`RRST-PRO-N`), Electronic Switch (`RRST-8ANS`), and 4-Speed Fan Control (`RRST-ANF`) with contoured decorator rocker paddles, recessed FASS tab, and clickable frosted-white LED touch light bars.
+  - **RadioRA 2 / RA3 Maestro®**: PRO Dimmer (`RRD-PRO`), Electronic Switch (`RRD-8ANS`), and 4-Speed Fan Control (`RRD-2ANF`) with flat tap switch, left vertical column of emerald-green status LEDs, and slender right dimming/fan-speed rocker.
+  - **seeTouch® Keypads**: All 9 official 3–6 button layouts (`W3BS`, `W3BSRL`, `W3S`, `W4BS`, `W4S`, `W5B`, `W5BRL`, `W6B`, `W6BRL`) with upward-angled pillowed buttons, backlit green laser engraving, flush LEDs, and optional bottom Raise/Lower (`▼`/`▲`) split rockers.
+- **Authentic Lutron Finish Compatibility Enforcement**
+  - **Sunnata-only plates**: Unlock all **25 Designer finishes**, including all **20 New Satin Finishes** (`SW`, `BI`, `TP`, `MI`, `MN`, `SR` + 14 Sunnata-only New Satin shades) + 4 Gloss (`WH`, `IV`, `LA`, `BL`) + Stainless Steel (`SS`).
+  - **Maestro-only plates**: **14 Designer finishes** (7 Gloss + 6 Satin + Stainless Steel `SS`).
+  - **seeTouch-only plates**: **36 finishes** (7 Gloss + 6 Satin + 10 Architectural Matte + 13 Metal wallplates).
+  - **Mixed multi-gang plates**: Automatically restrict available finishes to the authentic Lutron intersection shared across all installed device families (e.g., 11 shared Designer finishes when pairing Sunnata + seeTouch/Maestro).
 - **Studio Lighting, Custom Wallpaper & Export**
-  - Continuous Ambient Room Light (`Daylight` → `Evening` → `Dark Room`) & Backlight Intensity sliders.
-  - **Custom Repeating Wallpaper Uploader**: Drag-and-drop or browse any wallpaper image swatch with true-to-scale **Print Repeat Width** (`2" – 36"` relative to the actual wallplate size) and **Standard Tile / Mirror Seamless** repeat modes.
-  - **Default Tintable Grasscloth Wallpaper**: Procedural woven sisal/hemp grasscloth with horizontal reeds, organic slubs, and vertical warp threads — tintable to any color via quick swatches or custom color picker, alongside Gallery Drywall, Limestone Plaster, White Oak Millwork, and Poured Concrete.
-  - Camera presets (`3/4`, `Front`, `Profile`, `Macro`), shareable URL hash, and high-resolution PNG mockup export.
+  - Continuous Ambient Room Light (`Daylight` → `Evening` → `Dark Room`) & Backlight Intensity sliders with emerald & white LED light spill.
+  - **Default Tintable Grasscloth Wallpaper**: Procedural woven sisal/hemp grasscloth tintable to any color via quick swatches or custom color picker, alongside Gallery Drywall, Limestone Plaster, White Oak Millwork, and Poured Concrete.
+  - **Custom Repeating Wallpaper Uploader**: Drop or browse any wallpaper swatch with true-to-scale **Print Repeat Width** (`2" – 36"`) and **Standard Tile / Mirror Seamless** repeat modes.
+  - Dynamic camera presets (`3/4`, `Front`, `Profile`, `Macro`), shareable multi-gang URL hash, and high-resolution PNG export.
 
 ## Local Development
 

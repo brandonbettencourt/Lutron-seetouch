@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Download,
@@ -8,38 +8,108 @@ import {
   Sun,
 } from 'lucide-react';
 import {
-  getConfiguration,
-  type ConfigCode,
+  getDeviceSpec,
+  getWallplateDimensionsLabel,
+  isSeeTouchSpec,
+  type DeviceCode,
+  type DeviceFamily,
   type KeypadStyle,
 } from './data/configurations';
-import { getFinishById, LUTRON_FINISHES } from './data/colors';
+import {
+  getCompatibleFinishes,
+  getDisplayFinishCode,
+  getFinishById,
+  supportsArchitecturalStyle,
+} from './data/colors';
 import { SeeTouchScene } from './three/SeeTouchScene';
 import { ControlPanel } from './components/ControlPanel';
 import {
+  createDefaultGangSlot,
   decodeStateFromHash,
   encodeStateToHash,
-  getLutronSku,
+  getDeviceSku,
+  getWallplateSku,
   type CameraPresetId,
+  type GangCount,
   type MockupState,
   type TextAlignment,
   type TextCasing,
   type WallpaperRepeatMode,
 } from './types';
 
+function reconcileStyleAndFinish(state: MockupState): {
+  next: MockupState;
+  adjustedReason: string | null;
+} {
+  const activeGangs = state.gangs.slice(0, state.gangCount);
+  const activeFamilies = Array.from(
+    new Set(activeGangs.map((g) => getDeviceSpec(g.deviceCode).family))
+  );
+
+  let nextStyle = state.style;
+  let nextFinishId = state.finishId;
+  let adjustedReason: string | null = null;
+
+  if (!supportsArchitecturalStyle(activeFamilies) && nextStyle === 'architectural') {
+    nextStyle = 'designer';
+  }
+
+  const compatible = getCompatibleFinishes(activeFamilies);
+  const currFinish = getFinishById(nextFinishId);
+  const isStillCompatible = compatible.some((f) => f.id === currFinish.id);
+
+  if (!isStillCompatible) {
+    // Prefer matching style + code, then matching code, then Satin Snow (SW)
+    const sameCodeSameStyle = compatible.find(
+      (f) => f.style === nextStyle && f.code === currFinish.code
+    );
+    const sameCode = compatible.find((f) => f.code === currFinish.code);
+    const fallback =
+      sameCodeSameStyle ??
+      sameCode ??
+      compatible.find((f) => f.id === 'satin-SW') ??
+      compatible[0];
+
+    if (fallback) {
+      nextFinishId = fallback.id;
+      nextStyle = fallback.style;
+      adjustedReason = `Adjusted finish to ${fallback.name} (${getDisplayFinishCode(
+        fallback,
+        activeFamilies
+      )}) to match selected devices`;
+    }
+  } else if (currFinish.style !== nextStyle) {
+    // Keep wallplate style aligned with finish style
+    nextStyle = currFinish.style;
+  }
+
+  return {
+    next: {
+      ...state,
+      style: nextStyle,
+      finishId: nextFinishId,
+      selectedGangIndex: Math.min(state.selectedGangIndex, state.gangCount - 1),
+    },
+    adjustedReason,
+  };
+}
+
 function createInitialState(): MockupState {
-  const defaultConfig = getConfiguration('W5BRL');
-  const mainSlots = defaultConfig.slots.filter((s) => !s.isRaiseLower);
   const fallback: MockupState = {
     style: 'designer',
-    configCode: 'W5BRL',
+    gangCount: 1,
+    selectedGangIndex: 0,
+    gangs: [
+      createDefaultGangSlot('W5BRL', 0),
+      createDefaultGangSlot('RRST-PRO-N', 1),
+      createDefaultGangSlot('RRD-PRO', 2),
+      createDefaultGangSlot('RRST-8ANS', 3),
+    ],
     finishId: 'satin-SW',
-    labels: mainSlots.map((s) => s.defaultLabel),
-    activeLeds: mainSlots.map((s) => Boolean(s.defaultActive)),
     textAlignment: 'left',
     textCasing: 'as-typed',
     roomLight: 90,
     backlight: 72,
-    dimmerLevel: 75,
     wallPresetId: 'grasscloth',
     wallColor: '#cfc4b0',
     wallpaper: {
@@ -50,8 +120,15 @@ function createInitialState(): MockupState {
       naturalAspect: 1,
     },
   };
-  return decodeStateFromHash(window.location.hash, fallback);
+  const decoded = decodeStateFromHash(window.location.hash, fallback);
+  return reconcileStyleAndFinish(decoded).next;
 }
+
+const FAMILY_TITLE: Record<DeviceFamily, string> = {
+  sunnata: 'Lutron Sunnata®',
+  maestro: 'Lutron Maestro®',
+  seetouch: 'Lutron seeTouch®',
+};
 
 export default function App() {
   const [state, setState] = useState<MockupState>(createInitialState);
@@ -70,7 +147,7 @@ export default function App() {
     }
     toastTimerRef.current = window.setTimeout(() => {
       setToastMsg(null);
-    }, 2200);
+    }, 2400);
   }, []);
 
   // Mount Three.js studio scene once
@@ -79,21 +156,94 @@ export default function App() {
     if (!mount) return;
 
     const scene = new SeeTouchScene(mount, state, {
-      onButtonClick: (index) => {
+      onSelectGang: (gangIndex) => {
+        setState((prev) =>
+          prev.selectedGangIndex === gangIndex
+            ? prev
+            : { ...prev, selectedGangIndex: gangIndex }
+        );
+      },
+      onSeeTouchButtonClick: (gangIndex, btnIndex) => {
         setState((prev) => {
-          const nextLeds = [...prev.activeLeds];
-          nextLeds[index] = !nextLeds[index];
-          return { ...prev, activeLeds: nextLeds };
+          const nextGangs = [...prev.gangs];
+          const target = nextGangs[gangIndex];
+          if (!target) return prev;
+          const nextLeds = [...target.activeLeds];
+          nextLeds[btnIndex] = !nextLeds[btnIndex];
+          nextGangs[gangIndex] = { ...target, activeLeds: nextLeds };
+          return { ...prev, gangs: nextGangs };
         });
       },
-      onRaiseLowerClick: (direction) => {
+      onSeeTouchRaiseLower: (gangIndex, direction) => {
         setState((prev) => {
+          const nextGangs = [...prev.gangs];
+          const target = nextGangs[gangIndex];
+          if (!target) return prev;
           const delta = direction === 'up' ? 10 : -10;
-          const nextLevel = Math.max(0, Math.min(100, prev.dimmerLevel + delta));
+          const nextLevel = Math.max(0, Math.min(100, target.level + delta));
+          nextGangs[gangIndex] = { ...target, level: nextLevel };
+          const prefix = prev.gangCount > 1 ? `Gang ${gangIndex + 1} · ` : '';
           showToast(
-            `${direction === 'up' ? 'Raise ▲' : 'Lower ▼'} — Dimmer Level ${nextLevel}%`
+            `${prefix}${direction === 'up' ? 'Raise ▲' : 'Lower ▼'} — ${nextLevel}%`
           );
-          return { ...prev, dimmerLevel: nextLevel };
+          return { ...prev, gangs: nextGangs };
+        });
+      },
+      onToggleDevicePower: (gangIndex) => {
+        setState((prev) => {
+          const nextGangs = [...prev.gangs];
+          const target = nextGangs[gangIndex];
+          if (!target) return prev;
+          const nextOn = !target.isOn;
+          nextGangs[gangIndex] = { ...target, isOn: nextOn };
+          const spec = getDeviceSpec(target.deviceCode);
+          const prefix = prev.gangCount > 1 ? `Gang ${gangIndex + 1} · ` : '';
+          showToast(`${prefix}${spec.name}: ${nextOn ? 'On' : 'Off'}`);
+          return { ...prev, gangs: nextGangs };
+        });
+      },
+      onChangeDeviceLevel: (gangIndex, level) => {
+        setState((prev) => {
+          const nextGangs = [...prev.gangs];
+          const target = nextGangs[gangIndex];
+          if (!target) return prev;
+          const clamped = Math.max(5, Math.min(100, Math.round(level)));
+          nextGangs[gangIndex] = { ...target, isOn: true, level: clamped };
+          const spec = getDeviceSpec(target.deviceCode);
+          const prefix = prev.gangCount > 1 ? `Gang ${gangIndex + 1} · ` : '';
+          const label =
+            spec.controlKind === 'fan'
+              ? ['Low', 'Medium', 'Med-High', 'High'][
+                  Math.max(0, Math.min(3, Math.round(clamped / 25) - 1))
+                ]
+              : `${clamped}%`;
+          showToast(`${prefix}${spec.shortName}: ${label}`);
+          return { ...prev, gangs: nextGangs };
+        });
+      },
+      onStepDeviceLevel: (gangIndex, direction) => {
+        setState((prev) => {
+          const nextGangs = [...prev.gangs];
+          const target = nextGangs[gangIndex];
+          if (!target) return prev;
+          const spec = getDeviceSpec(target.deviceCode);
+          const step = spec.controlKind === 'fan' ? 25 : 15;
+          const nextLevel = Math.max(
+            spec.controlKind === 'fan' ? 25 : 10,
+            Math.min(100, target.level + (direction === 'up' ? step : -step))
+          );
+          nextGangs[gangIndex] = { ...target, isOn: true, level: nextLevel };
+          const prefix = prev.gangCount > 1 ? `Gang ${gangIndex + 1} · ` : '';
+          const label =
+            spec.controlKind === 'fan'
+              ? ['Low', 'Medium', 'Med-High', 'High'][
+                  Math.max(0, Math.min(3, Math.round(nextLevel / 25) - 1))
+                ]
+              : `${nextLevel}%`;
+          showToast(
+            `${prefix}${direction === 'up' ? 'Raise ▲' : 'Lower ▼'} — ${label}`
+          );
+          return { ...prev, gangs: nextGangs };
         });
       },
     });
@@ -111,60 +261,142 @@ export default function App() {
     sceneRef.current?.updateState(state);
   }, [state]);
 
-  // Keep URL hash synced gently when user copies share link (avoid spamming history)
+  const activeGangs = state.gangs.slice(0, state.gangCount);
+  const focusedGangIdx = Math.min(state.selectedGangIndex, state.gangCount - 1);
+  const focusedGang = activeGangs[focusedGangIdx];
+  const focusedSpec = getDeviceSpec(focusedGang.deviceCode);
   const finish = getFinishById(state.finishId);
-  const config = getConfiguration(state.configCode);
-  const sku = getLutronSku(state.style, state.configCode, finish.code);
+
+  const activeFamilies = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          state.gangs
+            .slice(0, state.gangCount)
+            .map((g) => getDeviceSpec(g.deviceCode).family)
+        )
+      ),
+    [state.gangs, state.gangCount]
+  );
+
+  const wallplateSku = getWallplateSku(state.style, state.gangCount, finish);
+  const focusedDeviceSku = getDeviceSku(
+    state.style,
+    focusedGang.deviceCode,
+    finish
+  );
+  const finishCodeDisplay = getDisplayFinishCode(finish, activeFamilies);
+
+  const headerTitle =
+    activeFamilies.length === 1
+      ? FAMILY_TITLE[activeFamilies[0]]
+      : 'Lutron RadioRA® Wallplate';
+
+  const handleGangCountChange = (nextCount: GangCount) => {
+    let notice: string | null = null;
+    setState((prev) => {
+      const { next, adjustedReason } = reconcileStyleAndFinish({
+        ...prev,
+        gangCount: nextCount,
+        selectedGangIndex: Math.min(prev.selectedGangIndex, nextCount - 1),
+      });
+      notice = adjustedReason;
+      return next;
+    });
+    if (notice) showToast(notice);
+  };
 
   const handleStyleChange = (nextStyle: KeypadStyle) => {
     setState((prev) => {
+      const currGangs = prev.gangs.slice(0, prev.gangCount);
+      const families = Array.from(
+        new Set(currGangs.map((g) => getDeviceSpec(g.deviceCode).family))
+      );
+      if (nextStyle === 'architectural' && !supportsArchitecturalStyle(families)) {
+        return prev;
+      }
+
+      const compatible = getCompatibleFinishes(families);
       const currFinish = getFinishById(prev.finishId);
       let nextFinishId = prev.finishId;
-      // Ensure selected finish is authentic to the chosen wallplate style
+
       if (currFinish.style !== nextStyle) {
-        const sameCode = LUTRON_FINISHES.find(
+        const sameCode = compatible.find(
           (f) => f.style === nextStyle && f.code === currFinish.code
         );
         if (sameCode) {
           nextFinishId = sameCode.id;
         } else {
-          nextFinishId =
-            nextStyle === 'architectural' ? 'arch-WH' : 'satin-SW';
+          const fallback =
+            compatible.find((f) => f.style === nextStyle) ?? compatible[0];
+          if (fallback) nextFinishId = fallback.id;
         }
       }
       return { ...prev, style: nextStyle, finishId: nextFinishId };
     });
   };
 
-  const handleConfigChange = (nextCode: ConfigCode) => {
-    const nextCfg = getConfiguration(nextCode);
-    const nextMain = nextCfg.slots.filter((s) => !s.isRaiseLower);
+  const handleGangDeviceChange = (gangIndex: number, nextCode: DeviceCode) => {
+    let notice: string | null = null;
     setState((prev) => {
-      const prevLen = prev.labels.length;
-      const lastPrev = prev.labels[prevLen - 1]?.trim().toLowerCase();
-      const hadBottomOff = lastPrev === 'all off' || lastPrev === 'off';
+      const nextGangs = [...prev.gangs];
+      const prevSlot = nextGangs[gangIndex];
+      const prevSpec = getDeviceSpec(prevSlot.deviceCode);
+      const nextSpec = getDeviceSpec(nextCode);
 
-      const nextLabels = nextMain.map((slot, i) => {
-        if (nextMain.length > prevLen && hadBottomOff) {
-          if (i < prevLen - 1) return prev.labels[i] || slot.defaultLabel;
-          if (i === nextMain.length - 1) return prev.labels[prevLen - 1];
-          return slot.defaultLabel;
+      if (isSeeTouchSpec(nextSpec)) {
+        const nextMain = nextSpec.slots.filter((s) => !s.isRaiseLower);
+        if (isSeeTouchSpec(prevSpec)) {
+          // Preserve user's custom engraving & keep "All Off" on bottom button when expanding
+          const prevLen = prevSlot.labels.length;
+          const lastPrev = prevSlot.labels[prevLen - 1]?.trim().toLowerCase();
+          const hadBottomOff = lastPrev === 'all off' || lastPrev === 'off';
+
+          const nextLabels = nextMain.map((slot, i) => {
+            if (nextMain.length > prevLen && hadBottomOff) {
+              if (i < prevLen - 1) return prevSlot.labels[i] || slot.defaultLabel;
+              if (i === nextMain.length - 1) return prevSlot.labels[prevLen - 1];
+              return slot.defaultLabel;
+            }
+            return prevSlot.labels[i] || slot.defaultLabel;
+          });
+
+          const nextLeds = nextMain.map((slot, i) =>
+            i < prevSlot.activeLeds.length
+              ? prevSlot.activeLeds[i]
+              : Boolean(slot.defaultActive)
+          );
+
+          nextGangs[gangIndex] = {
+            ...prevSlot,
+            deviceCode: nextCode,
+            labels: nextLabels,
+            activeLeds: nextLeds,
+          };
+        } else {
+          nextGangs[gangIndex] = createDefaultGangSlot(nextCode, gangIndex);
         }
-        return prev.labels[i] || slot.defaultLabel;
-      });
+      } else {
+        // Switching to Sunnata or Maestro control — preserve on/off & sensible level
+        nextGangs[gangIndex] = {
+          ...prevSlot,
+          deviceCode: nextCode,
+          isOn: prevSlot.isOn,
+          level:
+            nextSpec.controlKind === 'fan'
+              ? Math.max(25, Math.min(100, Math.round(prevSlot.level / 25) * 25))
+              : prevSlot.level,
+        };
+      }
 
-      const nextLeds = nextMain.map((slot, i) =>
-        i < prev.activeLeds.length
-          ? prev.activeLeds[i]
-          : Boolean(slot.defaultActive)
-      );
-      return {
+      const { next, adjustedReason } = reconcileStyleAndFinish({
         ...prev,
-        configCode: nextCode,
-        labels: nextLabels,
-        activeLeds: nextLeds,
-      };
+        gangs: nextGangs,
+      });
+      notice = adjustedReason;
+      return next;
     });
+    if (notice) showToast(notice);
   };
 
   const handleFinishChange = (finishId: string) => {
@@ -176,47 +408,93 @@ export default function App() {
     }));
   };
 
-  const handleLabelChange = (index: number, value: string) => {
+  const handleLabelChange = (
+    gangIndex: number,
+    btnIndex: number,
+    value: string
+  ) => {
     setState((prev) => {
-      const next = [...prev.labels];
-      next[index] = value;
-      return { ...prev, labels: next };
+      const nextGangs = [...prev.gangs];
+      const slot = nextGangs[gangIndex];
+      const nextLabels = [...slot.labels];
+      nextLabels[btnIndex] = value;
+      nextGangs[gangIndex] = { ...slot, labels: nextLabels };
+      return { ...prev, gangs: nextGangs };
     });
   };
 
-  const handleApplyRoomPreset = (presetLabels: string[]) => {
-    const mainSlots = config.slots.filter((s) => !s.isRaiseLower);
-    setState((prev) => ({
-      ...prev,
-      labels: mainSlots.map((_, idx) => {
-        // Put "All Off" / "Off" on the final button when fewer than 6 buttons
-        if (idx === mainSlots.length - 1 && mainSlots.length < presetLabels.length) {
-          return presetLabels[presetLabels.length - 1];
-        }
-        return presetLabels[idx] ?? `Scene ${idx + 1}`;
-      }),
-    }));
+  const handleApplyRoomPreset = (gangIndex: number, presetLabels: string[]) => {
+    setState((prev) => {
+      const nextGangs = [...prev.gangs];
+      const slot = nextGangs[gangIndex];
+      const spec = getDeviceSpec(slot.deviceCode);
+      if (!isSeeTouchSpec(spec)) return prev;
+      const mainSlots = spec.slots.filter((s) => !s.isRaiseLower);
+      nextGangs[gangIndex] = {
+        ...slot,
+        labels: mainSlots.map((_, idx) => {
+          if (
+            idx === mainSlots.length - 1 &&
+            mainSlots.length < presetLabels.length
+          ) {
+            return presetLabels[presetLabels.length - 1];
+          }
+          return presetLabels[idx] ?? `Scene ${idx + 1}`;
+        }),
+      };
+      return { ...prev, gangs: nextGangs };
+    });
   };
 
-  const handleToggleLed = (index: number) => {
-    sceneRef.current?.triggerButtonPressAnimation('main', index);
+  const handleToggleLed = (gangIndex: number, btnIndex: number) => {
+    sceneRef.current?.triggerButtonPressAnimation(gangIndex, 'main', btnIndex);
     setState((prev) => {
-      const next = [...prev.activeLeds];
-      next[index] = !next[index];
-      return { ...prev, activeLeds: next };
+      const nextGangs = [...prev.gangs];
+      const slot = nextGangs[gangIndex];
+      const nextLeds = [...slot.activeLeds];
+      nextLeds[btnIndex] = !nextLeds[btnIndex];
+      nextGangs[gangIndex] = { ...slot, activeLeds: nextLeds };
+      return { ...prev, gangs: nextGangs };
+    });
+  };
+
+  const handleToggleDevicePower = (gangIndex: number, nextOn?: boolean) => {
+    sceneRef.current?.triggerDeviceTapAnimation(gangIndex);
+    setState((prev) => {
+      const nextGangs = [...prev.gangs];
+      const slot = nextGangs[gangIndex];
+      nextGangs[gangIndex] = {
+        ...slot,
+        isOn: typeof nextOn === 'boolean' ? nextOn : !slot.isOn,
+      };
+      return { ...prev, gangs: nextGangs };
+    });
+  };
+
+  const handleChangeDeviceLevel = (gangIndex: number, level: number) => {
+    setState((prev) => {
+      const nextGangs = [...prev.gangs];
+      const slot = nextGangs[gangIndex];
+      nextGangs[gangIndex] = { ...slot, isOn: true, level };
+      return { ...prev, gangs: nextGangs };
     });
   };
 
   const handleCameraPreset = (preset: CameraPresetId) => {
     setActiveCamera(preset);
-    sceneRef.current?.setCameraPreset(preset);
+    sceneRef.current?.setCameraPreset(
+      preset,
+      state.gangCount,
+      focusedGangIdx
+    );
   };
 
   const handleQuickNightToggle = () => {
     setState((prev) => ({
       ...prev,
       roomLight: prev.roomLight > 25 ? 8 : 90,
-      backlight: prev.roomLight > 25 ? Math.max(prev.backlight, 85) : prev.backlight,
+      backlight:
+        prev.roomLight > 25 ? Math.max(prev.backlight, 85) : prev.backlight,
     }));
   };
 
@@ -288,10 +566,14 @@ export default function App() {
     if (!sceneRef.current) return;
     const dataUrl = sceneRef.current.exportSnapshotPng();
     const link = document.createElement('a');
+    const fileTag =
+      state.gangCount === 1
+        ? focusedDeviceSku
+        : `${wallplateSku}-${state.gangCount}gang`;
     link.href = dataUrl;
-    link.download = `lutron-seetouch-${sku}.png`;
+    link.download = `lutron-${fileTag}.png`;
     link.click();
-    showToast(`Saved ${sku}.png`);
+    showToast(`Saved lutron-${fileTag}.png`);
   };
 
   const isDarkRoom = state.roomLight <= 25;
@@ -304,28 +586,45 @@ export default function App() {
           ref={canvasMountRef}
           className="canvas-mount"
           role="img"
-          aria-label={`Interactive 3D Lutron seeTouch ${config.name} keypad in ${finish.name} finish`}
+          aria-label={`Interactive 3D ${state.gangCount}-gang Lutron wallplate in ${finish.name} finish`}
         />
 
         {/* Top-Left Architectural Spec Readout */}
         <header className="spec-overlay">
           <div className="spec-header-row">
-            <h1 className="spec-title">Lutron seeTouch®</h1>
-            <span className="sku-badge" title="Equivalent HomeWorks Model Number">
-              {sku}
+            <h1 className="spec-title">{headerTitle}</h1>
+            <span
+              className="sku-badge"
+              title={
+                state.gangCount === 1
+                  ? 'Lutron Device Model Number'
+                  : 'Lutron Multi-Gang Wallplate Model Number'
+              }
+            >
+              {state.gangCount === 1 ? focusedDeviceSku : wallplateSku}
             </span>
+            {state.gangCount > 1 && (
+              <span
+                className="sku-badge sku-badge--sub"
+                title={`Gang ${focusedGangIdx + 1} Device Model Number`}
+              >
+                G{focusedGangIdx + 1}: {focusedDeviceSku}
+              </span>
+            )}
           </div>
           <div className="spec-meta">
-            <span>{config.name}</span>
-            <span className="spec-meta-sep">·</span>
             <span>
-              {finish.name} ({finish.code})
+              {state.gangCount === 1
+                ? focusedSpec.name
+                : `${state.gangCount}-Gang · G${focusedGangIdx + 1} ${focusedSpec.name}`}
             </span>
             <span className="spec-meta-sep">·</span>
             <span>
-              {state.style === 'designer'
-                ? 'Designer 4 11/16" × 2 15/16"'
-                : 'Architectural 4 9/16" × 2 3/4"'}
+              {finish.name} ({finishCodeDisplay})
+            </span>
+            <span className="spec-meta-sep">·</span>
+            <span>
+              {getWallplateDimensionsLabel(state.style, state.gangCount)}
             </span>
           </div>
         </header>
@@ -353,11 +652,14 @@ export default function App() {
 
         {/* Bottom-Left Controls Hint */}
         <div className="viewport-hint">
-          Drag to orbit · Click buttons
+          Drag to orbit · Click paddles, light bars &amp; buttons
         </div>
 
         {/* Bottom-Center Studio Camera & Action Dock */}
-        <nav className="studio-dock" aria-label="Camera views and export actions">
+        <nav
+          className="studio-dock"
+          aria-label="Camera views and export actions"
+        >
           <div className="dock-group" role="group" aria-label="Camera presets">
             <button
               type="button"
@@ -441,12 +743,18 @@ export default function App() {
         state={state}
         collapsed={panelCollapsed}
         onToggleCollapse={() => setPanelCollapsed((c) => !c)}
+        onChangeGangCount={handleGangCountChange}
+        onSelectGang={(idx) =>
+          setState((p) => ({ ...p, selectedGangIndex: idx }))
+        }
         onChangeStyle={handleStyleChange}
-        onChangeConfig={handleConfigChange}
+        onChangeGangDevice={handleGangDeviceChange}
         onChangeFinish={handleFinishChange}
         onChangeLabel={handleLabelChange}
         onApplyRoomPreset={handleApplyRoomPreset}
         onToggleLed={handleToggleLed}
+        onToggleDevicePower={handleToggleDevicePower}
+        onChangeDeviceLevel={handleChangeDeviceLevel}
         onChangeAlignment={(textAlignment: TextAlignment) =>
           setState((p) => ({ ...p, textAlignment }))
         }
